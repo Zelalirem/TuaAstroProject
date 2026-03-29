@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Uzay Limanı Simülasyonu v5</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=JetBrains+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+:root {
+  --bg:#05080f;--bg2:#090e1d;--bg3:#0e1526;--surface:#131a2e;
+  --border:rgba(90,130,255,0.13);--border2:rgba(90,130,255,0.3);
+  --accent:#5a7fff;--accent2:#00e8c6;--warn:#ffb84d;--danger:#ff5252;
+  --success:#00e8c6;--text:#cdd8f5;--muted:#4a5a8a;
+  --mono:'JetBrains Mono',monospace;--sans:'DM Sans',sans-serif;--display:'Syne',sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;overflow-x:hidden;}
+body::before{content:'';position:fixed;inset:0;
+  background-image:linear-gradient(rgba(90,130,255,0.025) 1px,transparent 1px),linear-gradient(90deg,rgba(90,130,255,0.025) 1px,transparent 1px);
+  background-size:48px 48px;pointer-events:none;z-index:0;}
+
+header{position:relative;z-index:10;padding:1rem 1.8rem;border-bottom:1px solid var(--border);
+  background:rgba(5,8,15,0.92);backdrop-filter:blur(14px);
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;}
+.logo{display:flex;align-items:center;gap:12px;}
+.logo-icon{width:34px;height:34px;border:1px solid var(--border2);border-radius:7px;
+  display:flex;align-items:center;justify-content:center;font-size:17px;background:rgba(90,130,255,0.09);}
+.logo-text{font-family:var(--display);font-size:14px;font-weight:800;letter-spacing:0.03em;color:#fff;}
+.logo-sub{font-family:var(--mono);font-size:9px;color:var(--muted);letter-spacing:0.16em;margin-top:1px;}
+.hbadge{font-family:var(--mono);font-size:9px;padding:4px 11px;border-radius:20px;
+  background:rgba(90,130,255,0.1);border:1px solid rgba(90,130,255,0.22);color:var(--accent);letter-spacing:0.1em;}
+
+.app{display:grid;grid-template-columns:360px 1fr;min-height:calc(100vh - 58px);position:relative;z-index:1;}
+@media(max-width:960px){.app{grid-template-columns:1fr;}}
+
+.left{background:var(--bg2);border-right:1px solid var(--border);overflow-y:auto;max-height:calc(100vh - 58px);scrollbar-width:thin;scrollbar-color:var(--border2) transparent;}
+.psec{padding:1.2rem 1.5rem;border-bottom:1px solid var(--border);}
+.stitle{font-family:var(--mono);font-size:9px;letter-spacing:0.18em;text-transform:uppercase;color:var(--accent);
+  margin-bottom:.9rem;display:flex;align-items:center;gap:8px;}
+.stitle::after{content:'';flex:1;height:1px;background:var(--border);}
+
+.field{margin-bottom:.85rem;}
+.field:last-child{margin-bottom:0;}
+.flabel{font-size:11px;color:var(--muted);margin-bottom:4px;display:flex;justify-content:space-between;}
+.flabel span{font-family:var(--mono);color:var(--warn);font-size:11px;}
+
+input[type=number],input[type=text],select{width:100%;background:var(--bg3);border:1px solid var(--border);
+  border-radius:6px;padding:7px 11px;color:var(--text);font-family:var(--mono);font-size:12px;outline:none;transition:border-color .2s;}
+input[type=number]:focus,select:focus{border-color:var(--border2);}
+select{cursor:pointer;}select option{background:var(--bg3);}
+.frow{display:grid;grid-template-columns:1fr 1fr;gap:9px;}
+
+input[type=range]{width:100%;height:3px;-webkit-appearance:none;appearance:none;
+  background:linear-gradient(90deg,var(--accent) var(--pct,0%),var(--border) var(--pct,0%));
+  border-radius:3px;outline:none;cursor:pointer;margin-top:5px;}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;
+  background:var(--accent);border-radius:50%;box-shadow:0 0 0 3px rgba(90,130,255,0.18);}
+
+.cdisplay{background:var(--bg3);border:1px solid var(--border);border-radius:7px;padding:10px 13px;font-family:var(--mono);font-size:11px;}
+.crow{display:flex;justify-content:space-between;align-items:center;padding:3px 0;border-bottom:1px solid var(--border);}
+.crow:last-child{border-bottom:none;}
+.ck{color:var(--muted);font-size:9px;letter-spacing:.1em;}
+.cv{color:var(--accent2);font-weight:500;}
+
+.terrain-badge{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:6px;font-size:11px;font-weight:500;margin-top:8px;}
+
+.wind-wrap{display:grid;grid-template-columns:1fr 88px;gap:10px;align-items:end;}
+.compass{width:82px;height:82px;border-radius:50%;border:1px solid var(--border2);background:var(--bg3);
+  display:flex;align-items:center;justify-content:center;position:relative;}
+.c-arrow{width:2px;height:30px;background:linear-gradient(to top,transparent,var(--warn));
+  border-radius:2px;transform-origin:bottom center;position:absolute;bottom:50%;transition:transform .3s;}
+.clabels{position:absolute;inset:0;font-family:var(--mono);font-size:9px;color:var(--muted);}
+.clabels span{position:absolute;}
+.cn{top:3px;left:50%;transform:translateX(-50%);}
+.cs{bottom:3px;left:50%;transform:translateX(-50%);}
+.cw{left:3px;top:50%;transform:translateY(-50%);}
+.ce{right:3px;top:50%;transform:translateY(-50%);}
+
+.rcards{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;}
+.rcard{background:var(--bg3);border:1px solid var(--border);border-radius:7px;padding:9px 7px;
+  text-align:center;cursor:pointer;transition:all .2s;}
+.rcard:hover{border-color:var(--border2);}
+.rcard.active{border-color:var(--accent);background:rgba(90,130,255,0.09);}
+.ricon{font-size:19px;margin-bottom:3px;}
+.rname{font-size:11px;font-weight:500;color:var(--text);}
+.rsub{font-size:9px;color:var(--muted);margin-top:1px;font-family:var(--mono);}
+
+.lbtn{width:100%;padding:13px;font-family:var(--display);font-size:13px;font-weight:800;letter-spacing:.07em;
+  background:var(--accent);color:#fff;border:none;border-radius:7px;cursor:pointer;transition:all .2s;}
+.lbtn:hover{background:#7a9fff;transform:translateY(-1px);box-shadow:0 8px 22px rgba(90,130,255,0.3);}
+.lbtn.loading{background:var(--surface);color:var(--muted);cursor:wait;}
+
+.mhint{font-size:10px;color:var(--muted);text-align:center;margin-top:7px;font-family:var(--mono);}
+
+/* Nüfus önizleme kutusu */
+.pop-preview{margin-top:8px;border-radius:7px;padding:9px 12px;border:1px solid transparent;display:none;}
+.pop-preview-header{font-family:var(--mono);font-size:9px;color:var(--muted);letter-spacing:.12em;margin-bottom:5px;}
+.pop-preview-row{display:flex;justify-content:space-between;align-items:center;}
+.pop-preview-level{font-size:11px;}
+.pop-preview-val{font-family:var(--mono);font-size:15px;font-weight:700;}
+.pop-preview-detail{font-family:var(--mono);font-size:10px;color:var(--muted);margin-top:4px;}
+
+/* Harita kontrol butonu */
+.map-ctrl-btn{font-family:var(--mono);font-size:9px;letter-spacing:.1em;padding:7px 10px;
+  background:rgba(90,130,255,0.06);border:1px solid var(--border);border-radius:6px;
+  color:var(--muted);cursor:pointer;transition:all .2s;width:100%;margin-top:8px;}
+.map-ctrl-btn:hover{border-color:var(--border2);color:var(--text);}
+.map-ctrl-btn.active-red{background:rgba(255,32,64,0.15);border-color:rgba(255,32,64,0.4);color:#ff6060;}
+
+/* RIGHT */
+.right{display:flex;flex-direction:column;overflow:hidden;position:relative;}
+#map{flex:0 0 auto;height:440px;z-index:2;}
+.leaflet-tile-pane{filter:brightness(.52) saturate(.55) hue-rotate(185deg);}
+.leaflet-container{background:var(--bg);}
+
+/* Harita üzeri legend */
+.map-legend{position:absolute;bottom:14px;right:14px;z-index:1000;
+  background:rgba(5,8,15,0.88);border:1px solid var(--border);border-radius:7px;
+  padding:8px 12px;font-family:var(--mono);font-size:9px;}
+.ml-row{display:flex;align-items:center;gap:6px;margin-bottom:4px;color:var(--muted);}
+.ml-row:last-child{margin-bottom:0;}
+.ml-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;}
+
+.empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--muted);padding:2rem;}
+.eicon{font-size:36px;opacity:.25;}
+.etxt{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-align:center;line-height:1.9;}
+
+#rpanel{background:var(--bg2);border-top:1px solid var(--border);padding:1.4rem 1.8rem;display:none;overflow-y:auto;flex:1;}
+
+.rhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.3rem;flex-wrap:wrap;gap:12px;}
+.rtitle{font-family:var(--display);font-size:17px;font-weight:800;color:#fff;}
+.rloc{font-family:var(--mono);font-size:10px;color:var(--muted);margin-top:3px;}
+
+.sring-wrap{display:flex;align-items:center;gap:14px;}
+.sring{position:relative;width:68px;height:68px;}
+.sring svg{transform:rotate(-90deg);}
+.sring-txt{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:var(--mono);}
+.snum{font-size:19px;font-weight:500;}
+.sdenom{font-size:9px;color:var(--muted);}
+.vbadge{font-family:var(--mono);font-size:10px;letter-spacing:.1em;padding:4px 12px;border-radius:20px;font-weight:500;}
+.vbadge.ok{background:rgba(0,232,198,.1);color:var(--success);border:1px solid rgba(0,232,198,.3);}
+.vbadge.warn{background:rgba(255,184,77,.1);color:var(--warn);border:1px solid rgba(255,184,77,.3);}
+.vbadge.bad{background:rgba(255,82,82,.1);color:var(--danger);border:1px solid rgba(255,82,82,.3);}
+
+.mgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:1.2rem;}
+@media(max-width:1100px){.mgrid{grid-template-columns:repeat(2,1fr);}}
+.mcard{background:var(--bg3);border:1px solid var(--border);border-radius:9px;padding:.9rem 1rem;}
+.mtop{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:7px;}
+.mname{font-size:11px;font-weight:500;color:var(--text);}
+.mpts{font-family:var(--mono);font-size:11px;}
+.mpts.g{color:var(--success)}.mpts.a{color:var(--warn)}.mpts.b{color:var(--accent)}.mpts.r{color:var(--danger)}
+.btrack{height:3px;background:var(--border);border-radius:2px;margin-bottom:8px;}
+.bfill{height:3px;border-radius:2px;transition:width .9s ease;}
+.bfill.g{background:var(--success)}.bfill.a{background:var(--warn)}.bfill.b{background:var(--accent)}.bfill.r{background:var(--danger)}
+.mlines{font-size:10px;color:var(--muted);line-height:1.85;}
+.mlines b{color:var(--text);font-weight:500;}
+
+.metrow{display:grid;grid-template-columns:repeat(6,1fr);gap:9px;margin-bottom:1.2rem;}
+@media(max-width:1100px){.metrow{grid-template-columns:repeat(3,1fr);}}
+.metcard{background:var(--surface);border-radius:7px;padding:9px 11px;border:1px solid transparent;}
+.mlabel{font-size:10px;color:var(--muted);margin-bottom:3px;letter-spacing:.04em;}
+.mval{font-family:var(--mono);font-size:14px;font-weight:500;color:#fff;}
+.msub{font-size:10px;color:var(--muted);margin-top:2px;}
+
+.warnings{margin-top:.2rem;}
+.witem{display:flex;align-items:flex-start;gap:8px;padding:7px 10px;border-radius:6px;
+  font-size:11px;margin-bottom:6px;line-height:1.5;}
+.witem.red{background:rgba(255,82,82,.08);border:1px solid rgba(255,82,82,.2);color:#ff8a8a;}
+.witem.amber{background:rgba(255,184,77,.08);border:1px solid rgba(255,184,77,.2);color:#ffc96a;}
+.witem.green{background:rgba(0,232,198,.08);border:1px solid rgba(0,232,198,.2);color:#00e8c6;}
+
+.notif{position:fixed;bottom:18px;right:18px;background:var(--surface);border:1px solid var(--border2);
+  border-radius:9px;padding:10px 15px;font-family:var(--mono);font-size:10px;color:var(--accent2);
+  z-index:9999;transform:translateY(50px);opacity:0;transition:all .3s;letter-spacing:.05em;}
+.notif.show{transform:translateY(0);opacity:1;}
+
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.ldots span{animation:pulse 1.2s ease-in-out infinite;}
+.ldots span:nth-child(2){animation-delay:.2s;}
+.ldots span:nth-child(3){animation-delay:.4s;}
+
+.zone-tip{
+  background:rgba(5,8,15,0.92) !important;border:1px solid rgba(255,82,82,0.4) !important;
+  color:#ff8a8a !important;font-family:'JetBrains Mono',monospace !important;
+  font-size:11px !important;border-radius:5px !important;padding:4px 9px !important;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🛰️</div>
+    <div>
+      <div class="logo-text">Uzay Limanı Fırlatma Simülasyonu</div>
+      <div class="logo-sub">TUA Astro Hackathon 2026 — Lojistik & Çevresel Etki</div>
+    </div>
+  </div>
+  <div class="hbadge">ANALİZ SİSTEMİ v5.0</div>
+</header>
+
+<div class="app">
+<div class="left">
+
+  <div class="psec">
+    <div class="stitle">📍 Fırlatma Konumu</div>
+    <div class="cdisplay">
+      <div class="crow"><span class="ck">ENLEM</span><span class="cv" id="d-lat">Haritadan seçin</span></div>
+      <div class="crow"><span class="ck">BOYLAM</span><span class="cv" id="d-lng">—</span></div>
+      <div class="crow"><span class="ck">RAKIM</span><span class="cv" id="d-alt">—</span></div>
+      <div class="crow"><span class="ck">EKVATORE</span><span class="cv" id="d-eq">—</span></div>
+      <div class="crow"><span class="ck">ARAZİ TİPİ</span><span class="cv" id="d-terrain">—</span></div>
+      <div class="crow"><span class="ck">NÜFUS YOĞUNLUĞU</span><span class="cv" id="d-pop">—</span></div>
+    </div>
+
+    <div class="pop-preview" id="pop-preview">
+      <div class="pop-preview-header">NÜFUS YAKINLIK CEZASI</div>
+      <div class="pop-preview-row">
+        <span class="pop-preview-level" id="pp-level"></span>
+        <span class="pop-preview-val" id="pp-val"></span>
+      </div>
+      <div class="pop-preview-detail" id="pp-detail"></div>
+    </div>
+
+    <div id="terrain-badge-wrap"></div>
+
+    <button class="map-ctrl-btn" id="zone-btn" onclick="toggleZones()">🗺️ ŞEHİR TEHLİKE ZONLARINI GÖSTER</button>
+    <button class="map-ctrl-btn" id="heat-btn" onclick="toggleHeatmap()">🌡️ NÜFUS YOĞUNLUK KATMANINI GÖSTER</button>
+    <div class="mhint">↑ Haritaya tıklayarak konum seçin</div>
+  </div>
+
+  <div class="psec">
+    <div class="stitle">🌤️ Meteoroloji</div>
+    <div class="wind-wrap">
+      <div>
+        <div class="field">
+          <div class="flabel">Rüzgar Hızı <span id="v-ws">0 km/s</span></div>
+          <input type="range" id="wind-speed" min="0" max="60" value="0" step="1">
+        </div>
+        <div class="field">
+          <div class="flabel">Rüzgar Yönü <span id="v-wd">0°</span></div>
+          <input type="range" id="wind-dir" min="0" max="359" value="0" step="1">
+        </div>
+      </div>
+      <div>
+        <div class="flabel" style="margin-bottom:5px;">Yön</div>
+        <div class="compass">
+          <div class="clabels"><span class="cn">K</span><span class="cs">G</span><span class="cw">B</span><span class="ce">D</span></div>
+          <div class="c-arrow" id="c-arrow"></div>
+        </div>
+      </div>
+    </div>
+    <div class="frow" style="margin-top:.7rem;">
+      <div class="field">
+        <div class="flabel">Sıcaklık (°C)</div>
+        <input type="number" id="temp" value="20" min="-50" max="55" step="1">
+      </div>
+      <div class="field">
+        <div class="flabel">Bulut Tavanı (m)</div>
+        <input type="number" id="cloud" value="3000" min="0" max="12000" step="100">
+      </div>
+    </div>
+    <div class="field">
+      <div class="flabel">Görüş Mesafesi (km)</div>
+      <input type="number" id="visibility" value="10" min="0" max="50" step="0.5">
+    </div>
+    <div style="padding:9px 12px;background:var(--bg3);border-radius:6px;border:1px solid var(--border);margin-top:.3rem;">
+      <div style="font-family:var(--mono);font-size:9px;color:var(--muted);letter-spacing:.12em;margin-bottom:5px;">OTOMATİK HESAPLANAN</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;font-family:var(--mono);font-size:11px;">
+        <div style="color:var(--muted);">Basınç: <span style="color:var(--accent2)" id="a-pres">—</span></div>
+        <div style="color:var(--muted);">Nem: <span style="color:var(--accent2)" id="a-hum">—</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="psec">
+    <div class="stitle">🚀 Roket Tipi</div>
+    <div class="rcards">
+      <div class="rcard" id="r-small" onclick="setRocket('small')">
+        <div class="ricon">🛸</div><div class="rname">Küçük</div><div class="rsub">≤500 kg</div>
+      </div>
+      <div class="rcard active" id="r-medium" onclick="setRocket('medium')">
+        <div class="ricon">🚀</div><div class="rname">Orta</div><div class="rsub">500–5000 kg</div>
+      </div>
+      <div class="rcard" id="r-heavy" onclick="setRocket('heavy')">
+        <div class="ricon">🛩️</div><div class="rname">Büyük</div><div class="rsub">>5000 kg</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="psec">
+    <div class="stitle">📦 Lojistik</div>
+    <div class="field">
+      <div class="flabel">Kargo Kütlesi (kg)</div>
+      <input type="number" id="cargo" value="1000" min="10" max="20000" step="50">
+    </div>
+    <div class="frow">
+      <div class="field">
+        <div class="flabel">Denize Uzaklık (km)</div>
+        <input type="number" id="sea" value="30" min="0" max="2000" step="5">
+      </div>
+      <div class="field">
+        <div class="flabel">En Yakın Liman (km)</div>
+        <input type="number" id="port" value="80" min="0" max="2000" step="5">
+      </div>
+    </div>
+    <div class="frow">
+      <div class="field">
+        <div class="flabel">Karayolu Erişimi</div>
+        <select id="road">
+          <option value="3">Ana otoyol (&lt;50km)</option>
+          <option value="2" selected>İl yolu (50–150km)</option>
+          <option value="1">Köy yolu / uzak</option>
+          <option value="0">Erişim yok</option>
+        </select>
+      </div>
+      <div class="field">
+        <div class="flabel">Enerji Altyapısı</div>
+        <select id="energy">
+          <option value="3">Güçlü şebeke</option>
+          <option value="2" selected>Orta şebeke</option>
+          <option value="1">Zayıf / yok</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div class="psec">
+    <button class="lbtn" id="abtn" onclick="runAnalysis()">ANALİZİ BAŞLAT →</button>
+  </div>
+
+</div><!-- /left -->
+
+<div class="right">
+  <div id="map" style="position:relative;">
+    <div class="map-legend" id="map-legend" style="display:none;">
+      <div class="ml-row"><span class="ml-dot" style="background:#ff1a2e"></span>Yasak (0-30km)</div>
+      <div class="ml-row"><span class="ml-dot" style="background:#ff6030"></span>Yüksek risk (30-80km)</div>
+      <div class="ml-row"><span class="ml-dot" style="background:#ffaa20"></span>Orta risk (80-150km)</div>
+      <div class="ml-row"><span class="ml-dot" style="background:#ffe060"></span>Düşük risk (150-250km)</div>
+      <div class="ml-row"><span class="ml-dot" style="background:#1a8844"></span>Uygun bölge</div>
+    </div>
+  </div>
+
+  <div class="empty" id="empty">
+    <div class="eicon">🛰️</div>
+    <div class="etxt">Haritadan fırlatma noktası seçin<br>parametreleri girin ve analizi başlatın</div>
+  </div>
+
+  <div id="rpanel">
+    <div class="rhead">
+      <div>
+        <div class="rtitle">Fırlatma Hazırlık Raporu</div>
+        <div class="rloc" id="r-loc">—</div>
+      </div>
+      <div class="sring-wrap">
+        <div class="sring">
+          <svg width="68" height="68" viewBox="0 0 68 68">
+            <circle cx="34" cy="34" r="28" fill="none" stroke="rgba(90,130,255,0.1)" stroke-width="5"/>
+            <circle id="sarc" cx="34" cy="34" r="28" fill="none" stroke="var(--success)" stroke-width="5"
+              stroke-dasharray="175.9" stroke-dashoffset="175.9" stroke-linecap="round" style="transition:stroke-dashoffset 1s ease,stroke .5s;"/>
+          </svg>
+          <div class="sring-txt">
+            <span class="snum" id="snum" style="color:var(--success);">—</span>
+            <span class="sdenom">/100</span>
+          </div>
+        </div>
+        <div>
+          <div style="font-family:var(--mono);font-size:9px;color:var(--muted);margin-bottom:5px;">GENEL SKOR</div>
+          <div class="vbadge ok" id="vbadge">—</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="mgrid" id="mgrid"></div>
+    <div class="metrow" id="metrow"></div>
+    <div class="warnings" id="warnings"></div>
+  </div>
+</div>
+</div>
+
+<div class="notif" id="notif"></div>
+
+<script>
+// ═══════════════════════════════════════
+// VERİTABANI
+// ═══════════════════════════════════════
+const CITIES = [
+  // Türkiye — tüm büyük iller
+  [41.01,28.97,15.8,'İstanbul'],[39.93,32.85,5.6,'Ankara'],[38.42,27.13,4.4,'İzmir'],
+  [40.18,29.07,3.1,'Bursa'],[37.00,35.32,2.2,'Adana'],[36.90,30.70,2.6,'Antalya'],
+  [37.87,32.49,1.4,'Konya'],[40.76,29.94,2.0,'Kocaeli'],[41.30,36.35,1.3,'Samsun'],
+  [39.75,37.01,1.1,'Sivas'],[39.72,43.05,1.1,'Erzurum'],[38.67,39.22,0.7,'Elazığ'],
+  [38.36,38.31,0.8,'Malatya'],[37.92,40.22,1.8,'Diyarbakır'],[36.74,34.57,1.0,'Mersin'],
+  [37.57,36.94,0.7,'K.Maraş'],[36.20,36.16,1.1,'Hatay'],[39.60,27.02,0.7,'Balıkesir'],
+  [37.76,29.09,1.2,'Denizli'],[40.55,43.00,0.8,'Ağrı'],[37.06,37.38,2.1,'Gaziantep'],
+  [38.50,34.07,0.5,'Kırıkkale'],[37.74,36.62,0.5,'Adıyaman'],[39.14,34.16,0.3,'Yozgat'],
+  [40.98,37.86,0.5,'Ordu'],[38.50,43.37,1.1,'Van'],[41.20,41.73,1.1,'Trabzon'],
+  [40.55,40.52,0.4,'Erzincan'],[41.67,26.57,0.5,'Edirne'],[38.28,41.77,0.7,'Bitlis'],
+  [36.08,43.99,0.5,'Şırnak'],[37.58,44.00,0.9,'Hakkari'],[40.65,35.83,0.5,'Amasya'],
+  [38.74,35.48,0.5,'Nevşehir'],[38.73,30.55,0.6,'Afyon'],[41.29,32.61,0.4,'Bolu'],
+  [39.91,41.28,0.3,'Bingöl'],[38.39,27.79,0.5,'Manisa'],[36.59,36.17,0.4,'Kilis'],
+  // Avrupa
+  [51.50,-0.12,9.0,'Londra'],[48.85,2.35,11.0,'Paris'],[52.52,13.40,3.7,'Berlin'],
+  [41.90,12.50,4.2,'Roma'],[40.42,-3.70,6.6,'Madrid'],[41.38,2.17,5.5,'Barselona'],
+  [48.21,16.37,1.9,'Viyana'],[50.08,14.44,1.3,'Prag'],[47.50,19.04,1.7,'Budapeşte'],
+  [52.23,21.01,1.8,'Varşova'],[50.45,30.52,2.9,'Kyiv'],[55.75,37.62,12.5,'Moskova'],
+  [59.93,30.32,5.4,'St.Petersburg'],[48.14,11.58,1.5,'Münih'],[53.55,9.99,1.8,'Hamburg'],
+  [50.85,4.35,1.2,'Brüksel'],[52.37,4.90,0.9,'Amsterdam'],[59.33,18.07,1.0,'Stockholm'],
+  [60.17,24.94,0.6,'Helsinki'],[55.68,12.57,0.8,'Kopenhag'],[44.80,20.47,1.7,'Belgrad'],
+  [44.43,26.10,2.0,'Bükreş'],[42.70,23.32,1.3,'Sofya'],[37.97,23.73,3.7,'Atina'],
+  [45.81,15.98,0.8,'Zagreb'],[48.15,17.11,0.5,'Bratislava'],[46.05,14.51,0.3,'Ljubljana'],
+  [53.34,-6.27,1.4,'Dublin'],[55.86,-4.25,0.6,'Glasgow'],[53.48,-2.24,0.6,'Manchester'],
+  [43.30,5.37,1.6,'Marsilya'],[48.69,9.14,0.6,'Stuttgart'],[51.23,6.78,0.6,'Düsseldorf'],
+  [50.93,6.96,1.0,'Köln'],[51.05,13.74,0.6,'Dresden'],[56.95,24.11,0.7,'Riga'],
+  [54.69,25.28,0.6,'Vilnius'],[59.44,24.75,0.5,'Tallinn'],[53.90,27.57,2.0,'Minsk'],
+  // Orta Doğu & Kuzey Afrika
+  [35.69,51.42,9.1,'Tahran'],[29.60,52.53,1.7,'Şiraz'],[32.66,51.67,2.2,'İsfahan'],
+  [36.28,59.61,3.4,'Meşhed'],[38.08,46.30,1.6,'Tebriz'],[33.34,44.40,7.6,'Bağdat'],
+  [36.20,37.16,2.1,'Halep'],[33.51,36.29,2.5,'Şam'],[33.89,35.50,2.4,'Beyrut'],
+  [32.08,34.78,3.9,'Tel Aviv'],[31.77,35.22,0.9,'Kudüs'],[31.95,35.93,2.1,'Amman'],
+  [24.47,54.37,3.0,'Abu Dhabi'],[25.20,55.27,3.5,'Dubai'],[24.69,46.72,7.6,'Riyad'],
+  [21.49,39.19,4.0,'Mekke'],[24.46,39.61,2.0,'Medine'],[17.34,43.13,1.9,'Aden'],
+  [30.04,31.24,21.0,'Kahire'],[32.90,13.18,1.3,'Trablus'],[36.82,3.04,3.4,'Cezayir'],
+  [33.89,10.10,1.9,'Tunus'],[33.60,-7.62,3.7,'Kazablanka'],[33.99,-6.85,1.8,'Rabat'],
+  [31.63,-8.00,1.1,'Marakeş'],[15.55,32.53,6.2,'Hartum'],
+  // Güney Asya
+  [28.61,77.21,32.0,'Delhi'],[19.08,72.88,21.0,'Mumbai'],[22.57,88.36,15.0,'Kalküta'],
+  [13.08,80.27,10.1,'Chennai'],[12.97,77.59,12.0,'Bengaluru'],[17.38,78.49,9.5,'Hyderabad'],
+  [18.52,73.86,7.3,'Pune'],[23.02,72.57,8.2,'Ahmedabad'],[24.87,67.01,16.0,'Karaçi'],
+  [31.55,74.34,13.0,'Lahor'],[33.72,73.04,2.2,'İslamabad'],[23.72,90.41,22.0,'Dakka'],
+  // Doğu & Güneydoğu Asya
+  [39.90,116.40,21.5,'Pekin'],[31.23,121.47,24.9,'Şangay'],[23.13,113.27,16.0,'Guangzhou'],
+  [22.54,114.06,12.5,'Shenzhen'],[30.57,104.07,9.0,'Chengdu'],[29.56,106.55,8.8,'Chongqing'],
+  [32.06,118.80,8.5,'Nanjing'],[36.07,120.38,9.5,'Qingdao'],
+  [35.69,139.69,37.0,'Tokyo'],[34.69,135.50,19.0,'Osaka'],[37.57,126.97,10.0,'Seul'],
+  [35.10,129.03,3.5,'Busan'],[1.35,103.82,5.8,'Singapur'],[3.14,101.69,8.0,'K.Lumpur'],
+  [13.75,100.52,10.5,'Bangkok'],[21.03,105.85,8.1,'Hanoi'],[10.82,106.63,9.3,'Ho Chi Minh'],
+  [14.55,121.03,14.4,'Manila'],[-6.21,106.85,34.0,'Jakarta'],[-7.25,112.75,9.8,'Surabaya'],
+  // Afrika
+  [6.52,3.38,14.0,'Lagos'],[9.05,7.50,3.6,'Abuja'],[-1.29,36.82,4.4,'Nairobi'],
+  [-33.93,18.42,4.6,'Cape Town'],[-26.20,28.04,6.0,'Johannesburg'],[-29.86,31.02,3.7,'Durban'],
+  [-4.32,15.32,2.8,'Kinşasa'],[5.35,-4.01,5.3,'Abidjan'],[-4.27,15.28,2.5,'Brazzaville'],
+  // Amerika
+  [40.71,-74.01,20.1,'New York'],[34.05,-118.24,13.2,'Los Angeles'],[41.85,-87.65,9.5,'Chicago'],
+  [29.76,-95.37,7.2,'Houston'],[25.77,-80.19,6.2,'Miami'],[32.78,-96.80,7.5,'Dallas'],
+  [37.77,-122.42,4.7,'San Francisco'],[47.61,-122.33,3.9,'Seattle'],[43.65,-79.38,6.2,'Toronto'],
+  [45.50,-73.57,4.3,'Montréal'],[19.43,-99.13,22.1,'Mexico City'],[25.68,-100.32,5.3,'Monterrey'],
+  [-23.55,-46.63,22.0,'São Paulo'],[-22.90,-43.17,13.5,'Rio'],[-34.60,-58.38,15.0,'Buenos Aires'],
+  [-12.04,-77.03,10.8,'Lima'],[-0.23,-78.52,3.0,'Quito'],[-16.50,-68.15,2.3,'La Paz'],
+  [-33.87,151.21,5.3,'Sidney'],[-37.81,144.96,5.1,'Melbourne'],[-27.47,153.02,2.5,'Brisbane'],
+];
+
+const SPACEPORTS = [
+  [28.47,-80.55,'Cape Canaveral'],[45.92,63.34,'Baykonur'],[5.24,-52.77,'Guiana'],
+  [30.36,130.97,'Tanegashima'],[19.61,-156.43,'Pasifik Sahası'],[62.96,40.69,'Plesetsk'],
+  [28.45,102.02,'Xichang'],[40.96,100.29,'Jiuquan'],[-2.31,-44.38,'Alcântara'],
+  [13.73,80.23,'Sriharikota'],[34.96,127.54,'Naro'],[30.4,-3.67,'Seba'],
+];
+
+const PROTECTED = [
+  [-3.47,-62.2,500,'Amazon Yağmur Ormanı'],[27.59,86.92,80,'Everest Milli Parkı'],
+  [36.06,-112.11,100,'Grand Canyon'],[64.86,-17.97,200,'Vatnajökull'],
+  [-90,0,2000,'Antarktika Koruma'],[78,15,300,'Svalbard'],
+  [0.4,29.6,200,'Kongolu Orman Havzası'],
+];
+
+// ═══════════════════════════════════════
+// COĞRAFYA HESAPLAMA
+// ═══════════════════════════════════════
+function isLandmass(lat, lng) {
+  if(lat>35&&lat<72&&lng>-10&&lng<180) return true;
+  if(lat>25&&lat<45&&lng>40&&lng<75)  return true;
+  if(lat>5 &&lat<35&&lng>60&&lng<90)  return true;
+  if(lat>0 &&lat<25&&lng>95&&lng<140) return true;
+  if(lat>-35&&lat<37&&lng>-20&&lng<52) return true;
+  if(lat>25&&lat<72&&lng>-168&&lng<-52) return true;
+  if(lat>7 &&lat<25&&lng>-92&&lng<-75) return true;
+  if(lat>-56&&lat<13&&lng>-82&&lng<-34) return true;
+  if(lat>-44&&lat<-11&&lng>113&&lng<154) return true;
+  if(lat>30&&lat<46&&lng>130&&lng<146) return true;
+  if(lat>49&&lat<61&&lng>-8&&lng<2)   return true;
+  if(lat>63&&lat<67&&lng>-25&&lng<-13) return true;
+  if(lat>59&&lat<84&&lng>-57&&lng<-17) return true;
+  if(lat>-47&&lat<-34&&lng>166&&lng<178) return true;
+  if(lat>-26&&lat<-12&&lng>43&&lng<50) return true;
+  if(lat>6&&lat<10&&lng>79&&lng<82)   return true;
+  return false;
+}
+
+function roughAltitude(lat, lng) {
+  let alt = 50;
+  if(lat>27&&lat<37&&lng>70&&lng<100) alt+=4000*(1-Math.abs(lat-32)/10)*(1-Math.abs(lng-85)/25);
+  if(lat>44&&lat<48&&lng>6&&lng<16)   alt+=2500*(1-Math.abs(lat-46)/4)*(1-Math.abs(lng-11)/8);
+  if(lng>-80&&lng<-65&&lat>-55&&lat<10) alt+=3500*(1-Math.abs(lng+72)/15);
+  if(lng>-120&&lng<-100&&lat>35&&lat<55) alt+=2000;
+  if(lat>37&&lat<42&&lng>30&&lng<45)  alt+=900;
+  if(lat>38&&lat<40&&lng>42&&lng<46)  alt+=1500;
+  if(lat>-5&&lat<15&&lng>33&&lng<43)  alt+=1500;
+  if(lat>30&&lat<36&&lng>-6&&lng<10)  alt+=1200;
+  if(lat>41&&lat<44&&lng>40&&lng<47)  alt+=2000;
+  return Math.max(0, alt+Math.sin(lat*0.1)*150+Math.sin(lng*0.08)*100);
+}
+
+function roughSeaDistance(lat, lng) {
+  let d = 9999;
+  if(lat>36&&lat<42&&lng>26&&lng<44) {
+    d=Math.min(d,Math.abs(lat-36.3)*111,Math.abs(lat-41.8)*111,Math.abs(lng-26.1)*75);
+  }
+  if(lat>35&&lat<60&&lng>-10&&lng<15) d=Math.min(d,Math.abs(lng+2)*80);
+  if(lat>30&&lat<38&&lng>-5&&lng<40)  d=Math.min(d,Math.abs(lat-36)*111);
+  if(lat>20&&lat<50&&lng>110&&lng<135) d=Math.min(d,Math.abs(lng-120)*80);
+  if(lat>25&&lat<50&&lng>-85&&lng<-60) d=Math.min(d,Math.abs(lng+70)*75);
+  if(lat>30&&lat<60&&lng>-130&&lng<-115) d=Math.min(d,Math.abs(lng+122)*75);
+  if(lat>-40&&lat<10&&lng>-80&&lng<-34) d=Math.min(d,Math.abs(lng+48)*70,Math.abs(lng+80)*70);
+  if(lat>-35&&lat<37&&(lng<-10||lng>40)) d=Math.min(d,50);
+  if(lat>-44&&lat<-11&&lng>113&&lng<154) d=Math.min(d,Math.abs(lat+28)*60,Math.abs(lng-150)*70);
+  if(d===9999) d=200;
+  return Math.max(0,d);
+}
+
+function detectTerrain(lat, lng) {
+  const land = isLandmass(lat, lng);
+  if(!land) {
+    if(Math.abs(lat)>65) return {type:'polar',name:'Kutup Okyanusu',icon:'🧊',color:'#60c8ff',score:5};
+    return {type:'ocean',name:'Okyanus / Deniz',icon:'🌊',color:'#0af',score:5};
+  }
+  if(Math.abs(lat)>65) return {type:'tundra',name:'Tundra / Soğuk',icon:'🧊',color:'#60c8ff',score:35};
+  if(Math.abs(lat)<10&&lng>-80&&lng<-35) return {type:'jungle',name:'Amazon Tropikal Ormanı',icon:'🌿',color:'#22c55e',score:40};
+  if(Math.abs(lat)<5 &&lng>8 &&lng<35)  return {type:'jungle',name:'Kongolu Tropikal Orman',icon:'🌿',color:'#22c55e',score:40};
+  if(Math.abs(lat)<8 &&lng>95&&lng<145) return {type:'jungle',name:'Güneydoğu Asya Ormanı',icon:'🌿',color:'#22c55e',score:40};
+  if(lat>15&&lat<32&&lng>-18&&lng<50)   return {type:'desert',name:'Sahra / Arap Çölü',icon:'🏜️',color:'#e8a020',score:85};
+  if(lat>22&&lat<35&&lng>50&&lng<62)    return {type:'desert',name:'İran / Pakistan Çölü',icon:'🏜️',color:'#e8a020',score:80};
+  if(lat>-32&&lat<-22&&lng>114&&lng<130) return {type:'desert',name:'Avustralya Çölü',icon:'🏜️',color:'#e8a020',score:82};
+  if(lat>-32&&lat<-22&&lng>-70&&lng<-65) return {type:'desert',name:'Atacama / Patagonya',icon:'🏜️',color:'#e8a020',score:75};
+  const alt = roughAltitude(lat, lng);
+  if(alt>2500) return {type:'mountain',name:'Dağlık Bölge',icon:'⛰️',color:'#888',score:30};
+  if(alt>900)  return {type:'highland',name:'Yüksek Yayla',icon:'🏔️',color:'#a0a060',score:55};
+  const sd = roughSeaDistance(lat, lng);
+  if(sd<50) return {type:'coast',name:'Kıyı Bölgesi',icon:'🏖️',color:'#20b8d0',score:70};
+  return {type:'land',name:'Karasal / Ova',icon:'🌾',color:'#90b040',score:60};
+}
+
+// ═══════════════════════════════════════
+// NÜFUS YOĞUNLUĞU — KÜMÜLATİF CEZA SİSTEMİ
+// ═══════════════════════════════════════
+function calcPopDensity(lat, lng) {
+  let rawInfluence = 0;
+  let nearCity = null, nearDist = 9999;
+  let cumPenalty = 0;
+
+  for(const [clat,clng,pop,name] of CITIES) {
+    const dist = Math.sqrt((lat-clat)**2+(lng-clng)**2)*111;
+    if(dist < nearDist) { nearDist = dist; nearCity = name; }
+    const radius = 20 + pop * 14;
+    if(dist < radius) {
+      const inf = pop * Math.pow(1 - dist/radius, 2);
+      if(inf > rawInfluence) rawInfluence = inf;
+      // Mesafe bazlı kümülatif ceza
+      let cp = 0;
+      if(dist < 30)        cp = pop * 5.5;
+      else if(dist < 80)   cp = pop * 3.2;
+      else if(dist < 150)  cp = pop * 1.8;
+      else if(dist < 250)  cp = pop * 0.7;
+      else                 cp = pop * 0.15;
+      cumPenalty += cp;
+    }
+  }
+
+  const rawPenalty = Math.min(75, Math.round(cumPenalty));
+  let level, score, popPenalty, color;
+
+  if(rawInfluence > 12)   { level='🔴 Mega Şehir İçi — FIRLATMA YASAK'; score=0;  popPenalty=Math.max(65,rawPenalty); color='#ff2040'; }
+  else if(rawInfluence>6) { level='🔴 Çok Yüksek — Kentsel Merkez';      score=0;  popPenalty=Math.max(50,rawPenalty); color='#ff5252'; }
+  else if(rawInfluence>3) { level='🟠 Yüksek — Şehir Yakın Çevresi';     score=0;  popPenalty=Math.max(38,rawPenalty); color='#ff7040'; }
+  else if(rawInfluence>1) { level='🟠 Orta-Yüksek — Kentsel Etki';        score=5;  popPenalty=Math.max(22,rawPenalty); color='#ff8c42'; }
+  else if(rawInfluence>0.3){level='🟡 Orta — Kırsal / Küçük Yerleşim';   score=12; popPenalty=Math.max(8,Math.round(rawPenalty*0.6)); color='#ffb84d'; }
+  else if(rawInfluence>0.05){level='🟢 Düşük — Seyrek Nüfus';             score=22; popPenalty=Math.max(2,Math.round(rawPenalty*0.3)); color='#90b040'; }
+  else                     { level='✅ Çok Düşük / Issız — İDEAL';        score=30; popPenalty=0;                                       color='#00e8c6'; }
+
+  return { level, score, popPenalty, color, city:nearCity, dist:Math.round(nearDist), rawInfluence };
+}
+
+function checkProtected(lat, lng) {
+  for(const [plat,plng,r,name] of PROTECTED) {
+    if(Math.sqrt((lat-plat)**2+(lng-plng)**2)*111 < r) return {protected:true, name};
+  }
+  return {protected:false};
+}
+
+function calcAirspace(lat, lng) {
+  const busy = [
+    [51,0,500,'Kuzey Atlantik'],[47,8,300,'Orta Avrupa'],[35,136,300,'Japonya'],
+    [40,-100,400,'Kuzey Amerika'],[25,55,200,'Körfez Bölgesi'],
+  ];
+  for(const [blat,blng,r,name] of busy) {
+    if(Math.sqrt((lat-blat)**2+(lng-blng)**2)*111 < r) return {risk:'Yüksek',penalty:8,name};
+  }
+  return {risk:'Düşük',penalty:0,name:'Temiz hava sahası'};
+}
+
+function nearSpaceport(lat, lng) {
+  let best=null, bestD=9999;
+  for(const [slat,slng,sname] of SPACEPORTS) {
+    const d=Math.sqrt((lat-slat)**2+(lng-slng)**2)*111;
+    if(d<bestD){bestD=d;best=sname;}
+  }
+  return {name:best, dist:Math.round(bestD)};
+}
+
+// ═══════════════════════════════════════
+// HARİTA
+// ═══════════════════════════════════════
+let selLat=null, selLng=null, currentRocket='medium';
+let mapMarker=null, noiseCircle=null, proxCircle=null;
+let zoneLayers=[], heatmapLayer=null;
+let zonesOn=false, heatOn=false;
+
+const map = L.map('map',{zoomControl:true,attributionControl:false}).setView([20,30],2);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18}).addTo(map);
+
+const pinIcon = L.divIcon({
+  html:`<div style="font-size:22px;text-align:center;line-height:1;filter:drop-shadow(0 0 8px rgba(90,130,255,.9));">📍</div>`,
+  iconSize:[28,28],iconAnchor:[14,28],className:''
+});
+
+map.on('click', e => {
+  selLat=e.latlng.lat; selLng=e.latlng.lng;
+  if(mapMarker) map.removeLayer(mapMarker);
+  mapMarker=L.marker([selLat,selLng],{icon:pinIcon}).addTo(map);
+  if(proxCircle) map.removeLayer(proxCircle);
+  const pop=calcPopDensity(selLat,selLng);
+  const rc = pop.popPenalty>=50?'#ff2040':pop.popPenalty>=35?'#ff5252':pop.popPenalty>=20?'#ff7040':pop.popPenalty>=8?'#ffb84d':'#00e8c6';
+  proxCircle=L.circle([selLat,selLng],{radius:150000,color:rc,fillColor:rc,fillOpacity:.03,weight:1.5,dashArray:'4,4'}).addTo(map);
+  updateLocationDisplay();
+  showNotif('📍 Konum seçildi');
+});
+
+setTimeout(()=>map.invalidateSize(),300);
+
+// ─── Nüfus ısı katmanı (Canvas) ───
+function buildHeatmap() {
+  if(heatmapLayer) { map.removeLayer(heatmapLayer); heatmapLayer=null; }
+  if(!heatOn) return;
+
+  // Leaflet Canvas katmanı olarak çiz
+  heatmapLayer = L.canvas({padding:0.5});
+  // Özel overlay: her şehir için renkli daireler
+  const PopLayer = L.Layer.extend({
+    onAdd(m) {
+      this._map=m;
+      this._canvas=L.DomUtil.create('canvas');
+      this._canvas.style.position='absolute';
+      this._canvas.style.top='0';
+      this._canvas.style.left='0';
+      this._canvas.style.pointerEvents='none';
+      this._canvas.style.zIndex='399';
+      m.getPanes().overlayPane.appendChild(this._canvas);
+      m.on('moveend zoomend resize', this._redraw, this);
+      this._redraw();
+    },
+    onRemove(m) {
+      m.getPanes().overlayPane.removeChild(this._canvas);
+      m.off('moveend zoomend resize', this._redraw, this);
+    },
+    _redraw() {
+      const m=this._map;
+      const size=m.getSize();
+      const c=this._canvas;
+      c.width=size.x; c.height=size.y;
+      const ctx=c.getContext('2d');
+      L.DomUtil.setPosition(c, m.containerPointToLayerPoint([0,0]));
+      ctx.clearRect(0,0,c.width,c.height);
+
+      for(const [clat,clng,pop,name] of CITIES) {
+        const pt=m.latLngToContainerPoint([clat,clng]);
+        // Katman 1: Yasak zon (0-30km kırmızı)
+        const r30=m.latLngToContainerPoint([clat+0.27,clng]);
+        const px30=Math.abs(pt.y-r30.y);
+        const g1=ctx.createRadialGradient(pt.x,pt.y,0,pt.x,pt.y,px30);
+        g1.addColorStop(0,'rgba(255,20,46,0.38)');
+        g1.addColorStop(1,'rgba(255,20,46,0)');
+        ctx.beginPath(); ctx.arc(pt.x,pt.y,px30,0,Math.PI*2);
+        ctx.fillStyle=g1; ctx.fill();
+
+        // Katman 2: Yüksek risk (30-80km turuncu) — büyük şehirler
+        if(pop>=1) {
+          const r80=m.latLngToContainerPoint([clat+0.72,clng]);
+          const px80=Math.abs(pt.y-r80.y);
+          const g2=ctx.createRadialGradient(pt.x,pt.y,px30*0.8,pt.x,pt.y,px80);
+          g2.addColorStop(0,'rgba(255,96,30,0.22)');
+          g2.addColorStop(1,'rgba(255,96,30,0)');
+          ctx.beginPath(); ctx.arc(pt.x,pt.y,px80,0,Math.PI*2);
+          ctx.fillStyle=g2; ctx.fill();
+        }
+
+        // Katman 3: Orta risk (80-150km sarı) — 2M+ şehirler
+        if(pop>=2) {
+          const r150=m.latLngToContainerPoint([clat+1.35,clng]);
+          const px150=Math.abs(pt.y-r150.y);
+          const g3=ctx.createRadialGradient(pt.x,pt.y,px30,pt.x,pt.y,px150);
+          g3.addColorStop(0,'rgba(255,170,20,0.12)');
+          g3.addColorStop(1,'rgba(255,170,20,0)');
+          ctx.beginPath(); ctx.arc(pt.x,pt.y,px150,0,Math.PI*2);
+          ctx.fillStyle=g3; ctx.fill();
+        }
+
+        // Şehir merkez noktası
+        const dotR=Math.max(2,Math.min(6,pop*0.22));
+        ctx.beginPath(); ctx.arc(pt.x,pt.y,dotR+2,0,Math.PI*2);
+        ctx.fillStyle='rgba(255,230,80,0.15)'; ctx.fill();
+        ctx.beginPath(); ctx.arc(pt.x,pt.y,dotR,0,Math.PI*2);
+        ctx.fillStyle= pop>10?'#fff5a0':pop>4?'#ffd060':'#cc9020'; ctx.fill();
+      }
+    }
+  });
+  heatmapLayer = new PopLayer();
+  heatmapLayer.addTo(map);
+}
+
+// ─── Şehir tehlike halkaları (Leaflet circles) ───
+function buildZones() {
+  zoneLayers.forEach(l=>map.removeLayer(l)); zoneLayers=[];
+  if(!zonesOn) return;
+  for(const [clat,clng,pop,name] of CITIES) {
+    const z1=L.circle([clat,clng],{radius:30000,color:'#ff2040',fillColor:'#ff2040',fillOpacity:0.1,weight:1.5,dashArray:'3,3'}).addTo(map);
+    z1.bindTooltip(`⛔ ${name} — Yasak zon (0-30km)`,{sticky:true,className:'zone-tip'});
+    zoneLayers.push(z1);
+    if(pop>=1) {
+      const z2=L.circle([clat,clng],{radius:80000,color:'#ff7040',fillColor:'#ff7040',fillOpacity:0.05,weight:1,dashArray:'5,4'}).addTo(map);
+      z2.bindTooltip(`🟠 ${name} — Yüksek risk (30-80km) | ~${pop}M nüfus`,{sticky:true,className:'zone-tip'});
+      zoneLayers.push(z2);
+    }
+    if(pop>=2) {
+      const z3=L.circle([clat,clng],{radius:150000,color:'#ffb84d',fillColor:'#ffb84d',fillOpacity:0.03,weight:0.8,dashArray:'6,5'}).addTo(map);
+      z3.bindTooltip(`🟡 ${name} — Orta risk (80-150km)`,{sticky:true,className:'zone-tip'});
+      zoneLayers.push(z3);
+    }
+    if(pop>=5) {
+      const lbl=L.marker([clat,clng],{icon:L.divIcon({
+        html:`<div style="font-size:10px;color:#ff6666;font-family:'JetBrains Mono',monospace;white-space:nowrap;text-shadow:0 0 5px #000,0 0 3px #000;font-weight:600;pointer-events:none;">${name}</div>`,
+        className:'',iconAnchor:[0,0]
+      })}).addTo(map);
+      zoneLayers.push(lbl);
+    }
+  }
+}
+
+function toggleZones() {
+  zonesOn=!zonesOn; buildZones();
+  const btn=document.getElementById('zone-btn');
+  if(zonesOn){ btn.textContent='🔴 TEHLIKE ZONLARINI GİZLE'; btn.classList.add('active-red'); }
+  else { btn.textContent='🗺️ ŞEHİR TEHLİKE ZONLARINI GÖSTER'; btn.classList.remove('active-red'); }
+  document.getElementById('map-legend').style.display = (zonesOn||heatOn)?'block':'none';
+}
+
+function toggleHeatmap() {
+  heatOn=!heatOn; buildHeatmap();
+  const btn=document.getElementById('heat-btn');
+  if(heatOn){ btn.textContent='🌡️ YOĞUNLUK KATMANINI GİZLE'; btn.style.borderColor='rgba(255,170,20,0.4)'; btn.style.color='#ffcc44'; }
+  else { btn.textContent='🌡️ NÜFUS YOĞUNLUK KATMANINI GÖSTER'; btn.style.borderColor=''; btn.style.color=''; }
+  document.getElementById('map-legend').style.display = (zonesOn||heatOn)?'block':'none';
+}
+
+// ─── Konum güncelle ───
+function updateLocationDisplay() {
+  if(selLat===null) return;
+  const alt=roughAltitude(selLat,selLng);
+  const eq=Math.abs(selLat)*111.32;
+  const terrain=detectTerrain(selLat,selLng);
+  const pop=calcPopDensity(selLat,selLng);
+  const pres=(1013.25*Math.pow(1-0.0000226*alt,5.256)).toFixed(1);
+  const hum=Math.min(92,Math.max(18,70-Math.abs(selLat)*0.6)).toFixed(0);
+
+  document.getElementById('d-lat').textContent=selLat.toFixed(4)+'°';
+  document.getElementById('d-lng').textContent=selLng.toFixed(4)+'°';
+  document.getElementById('d-alt').textContent=alt.toFixed(0)+' m';
+  document.getElementById('d-eq').textContent=eq.toFixed(0)+' km';
+  document.getElementById('d-terrain').textContent=terrain.icon+' '+terrain.name;
+  document.getElementById('d-pop').textContent=pop.level+(pop.city?' ('+pop.dist+'km → '+pop.city+')':'');
+  document.getElementById('a-pres').textContent=pres+' hPa';
+  document.getElementById('a-hum').textContent=hum+'%';
+
+  // Nüfus önizleme
+  const pp=document.getElementById('pop-preview');
+  pp.style.display='block';
+  pp.style.borderColor=pop.color+'55';
+  pp.style.background=pop.color+'11';
+  document.getElementById('pp-level').style.color=pop.color;
+  document.getElementById('pp-level').textContent=pop.level;
+  document.getElementById('pp-val').style.color=pop.color;
+  document.getElementById('pp-val').textContent=pop.popPenalty>0?'−'+pop.popPenalty+' puan':'✓ Ceza yok';
+  let det='';
+  if(pop.dist<30)      det=`⛔ ${pop.city}'ye ${pop.dist}km — KESİN YASAK ZON`;
+  else if(pop.dist<80) det=`🔴 ${pop.city}'ye ${pop.dist}km — kırmızı zon`;
+  else if(pop.dist<150)det=`🟠 ${pop.city}'ye ${pop.dist}km — turuncu zon`;
+  else if(pop.dist<250)det=`🟡 ${pop.city}'ye ${pop.dist}km — sarı zon`;
+  else det=pop.city?`✅ En yakın: ${pop.city} (${pop.dist}km) — güvenli`:'✅ Issız bölge — ideal';
+  document.getElementById('pp-detail').textContent=det;
+
+  const tw=document.getElementById('terrain-badge-wrap');
+  const tips={ocean:'🌊 Okyanus — nadir senaryo',desert:'✅ Çöl — ideal ortam',jungle:'⚠️ Tropikal orman — yüksek çevresel risk',
+    tundra:'⚠️ Soğuk iklim — operasyonel zorluklar',mountain:'❌ Dağlık — inşaat ve erişim imkânsız',
+    highland:'⚠️ Yüksek yayla — altyapı güç',coast:'✅ Kıyı — lojistik avantajlı',land:'✅ Ova — uygun',polar:'❌ Kutup — kesinlikle uygun değil'};
+  tw.innerHTML=`<div class="terrain-badge" style="background:${terrain.color}22;border:1px solid ${terrain.color}55;color:${terrain.color};">${tips[terrain.type]||terrain.name}</div>`;
+}
+
+// ═══════════════════════════════════════
+// SLIDERS
+// ═══════════════════════════════════════
+function initSlider(id,valId,fmt) {
+  const el=document.getElementById(id);
+  const upd=()=>{
+    const v=parseFloat(el.value);
+    document.getElementById(valId).textContent=fmt(v);
+    el.style.setProperty('--pct',(v-el.min)/(el.max-el.min)*100+'%');
+  };
+  el.addEventListener('input',upd); upd();
+}
+initSlider('wind-speed','v-ws',v=>v+' km/s');
+initSlider('wind-dir','v-wd',v=>v+'°');
+document.getElementById('wind-dir').addEventListener('input',function(){
+  document.getElementById('c-arrow').style.transform='rotate('+this.value+'deg)';
+});
+
+function setRocket(t) {
+  currentRocket=t;
+  ['small','medium','heavy'].forEach(r=>document.getElementById('r-'+r).classList.toggle('active',r===t));
+}
+
+// ═══════════════════════════════════════
+// SKOR MOTORU
+// ═══════════════════════════════════════
+function score(d) {
+  const warnings=[];
+
+  // 1. METEOROLOJİ /30
+  let met=30;
+  const wLim={small:18,medium:32,heavy:42}[d.rocket];
+  if(d.wind>wLim)       {met-=14;warnings.push({t:'red',m:`Rüzgar (${d.wind}km/s) limiti (${wLim}km/s) aşıyor`});}
+  else if(d.wind>wLim*.7){met-=5;warnings.push({t:'amber',m:`Rüzgar sınıra yakın (${d.wind}/${wLim}km/s)`});}
+  if(d.temp<-15||d.temp>45){met-=7;warnings.push({t:'red',m:`Sıcaklık (${d.temp}°C) operasyonel aralık dışında`});}
+  else if(d.temp<0||d.temp>38) met-=3;
+  if(d.cloud<300)       {met-=9;warnings.push({t:'red',m:`Bulut tavanı çok düşük (${d.cloud}m) — görsel takip imkânsız`});}
+  else if(d.cloud<1500) {met-=4;warnings.push({t:'amber',m:`Bulut tavanı düşük (${d.cloud}m)`});}
+  if(d.vis<2)           {met-=7;warnings.push({t:'red',m:`Görüş mesafesi kritik (${d.vis}km)`});}
+  else if(d.vis<6) met-=3;
+  met=Math.max(0,met);
+
+  // 2. COĞRAFİ /30
+  let geo=0;
+  const eqScore=Math.max(0,10-d.eqDist/120);
+  geo+=eqScore;
+  geo+=Math.min(5,d.alt/600);
+  geo+=d.terrain.score*10/85;
+  if(d.terrain.type==='coast') geo+=3;
+  geo+=d.pop.score*5/35;
+  geo-=d.pop.popPenalty;
+  if(d.terrain.type==='polar'||d.terrain.type==='ocean'){geo=0;warnings.push({t:'red',m:'Bu bölge uzay limanı için kesinlikle uygun değil'});}
+  if(d.terrain.type==='mountain'){geo*=0.4;warnings.push({t:'red',m:'Dağlık bölge: inşaat maliyeti 5x artar'});}
+  if(d.terrain.type==='jungle') {geo*=0.6;warnings.push({t:'amber',m:'Tropikal orman: çevresel etki yüksek'});}
+  if(d.protected.protected)     {geo*=0.2;warnings.push({t:'red',m:`Koruma alanı: ${d.protected.name}`});}
+  geo-=d.airspace.penalty*0.3;
+  geo=Math.min(30,Math.max(0,geo));
+
+  // Nüfus uyarıları
+  if(d.pop.popPenalty>=50)     warnings.push({t:'red',m:`FIRLATMA YASAK — ${d.pop.city} (${d.pop.dist}km). Sivil can güvenliği riski`});
+  else if(d.pop.popPenalty>=35)warnings.push({t:'red',m:`Çok yüksek nüfus riski — ${d.pop.city} kentsel alanı (${d.pop.dist}km)`});
+  else if(d.pop.popPenalty>=20)warnings.push({t:'red',m:`Yüksek nüfus riski — ${d.pop.city} (${d.pop.dist}km). Min. 150km tampon gerekli`});
+  else if(d.pop.popPenalty>=8) warnings.push({t:'amber',m:`Yerleşim bölgesi etkisi — ${d.pop.city} (${d.pop.dist}km)`});
+  else if(d.pop.popPenalty>=2) warnings.push({t:'amber',m:'Seyrek yerleşim — kısmen kabul edilebilir mesafe'});
+
+  // 3. LOJİSTİK /25
+  let log=0;
+  log+={0:0,1:4,2:8,3:12}[d.road];
+  log+={1:0,2:5,3:8}[d.energy];
+  if(d.sea<30) log+=3;
+  else if(d.sea<100) log+=1.5;
+  else if(d.sea>500){log-=3;warnings.push({t:'amber',m:`Denize uzaklık ${d.sea}km — nakliye maliyeti yüksek`});}
+  if(d.port<50) log+=2;
+  else if(d.port>300){log-=2;warnings.push({t:'amber',m:`Liman ${d.port}km uzakta`});}
+  const maxC={small:500,medium:5000,heavy:20000}[d.rocket];
+  if(d.cargo>maxC){log-=8;warnings.push({t:'red',m:`Kargo (${d.cargo}kg) kapasiteyi (${maxC}kg) aşıyor`});}
+  log=Math.min(25,Math.max(0,log));
+
+  // 4. ÇEVRESEL /15
+  let env=15;
+  const co2={small:14,medium:46,heavy:175}[d.rocket];
+  const noise={small:5,medium:11,heavy:20}[d.rocket];
+  if(d.terrain.type==='jungle'){env-=6;warnings.push({t:'amber',m:'Orman bölgesi: biyoçeşitlilik riski'});}
+  if(d.pop.popPenalty>=30)     env-=15;
+  else if(d.pop.popPenalty>=20)env-=10;
+  else if(d.pop.popPenalty>=12)env-=6;
+  else if(d.pop.popPenalty>=5) env-=3;
+  if(d.rocket==='heavy'){env-=3;warnings.push({t:'amber',m:`Büyük roket: ${co2} ton CO₂ / fırlatma`});}
+  env=Math.max(0,env);
+
+  const nearSP=nearSpaceport(d.lat,d.lng);
+  const total=Math.max(0,Math.round(met+geo+log+env-d.pop.popPenalty));
+  return {total,met:Math.round(met),geo:Math.round(geo),log:Math.round(log),env:Math.round(env),
+    co2,noise,maxC,warnings,nearSP,eqScore:eqScore.toFixed(1),
+    fuelCost:(({small:0.7,medium:2.2,heavy:5.8}[d.rocket])*(1+d.sea/1000)).toFixed(2)};
+}
+
+// ═══════════════════════════════════════
+// RENDER SONUÇLAR
+// ═══════════════════════════════════════
+function renderResults(r, d) {
+  document.getElementById('empty').style.display='none';
+  document.getElementById('rpanel').style.display='block';
+  document.getElementById('r-loc').textContent=
+    `${d.lat.toFixed(3)}°, ${d.lng.toFixed(3)}° — ${d.terrain.icon} ${d.terrain.name} — ${d.pop.level} — Ekvator: ${d.eqDist.toFixed(0)}km`;
+
+  const arc=document.getElementById('sarc');
+  const col=r.total>=70?'var(--success)':r.total>=45?'var(--warn)':'var(--danger)';
+  setTimeout(()=>{arc.style.strokeDashoffset=175.9-(r.total/100)*175.9;arc.style.stroke=col;},80);
+  document.getElementById('snum').textContent=r.total;
+  document.getElementById('snum').style.color=col;
+  const vb=document.getElementById('vbadge');
+  if(r.total>=70)     {vb.textContent='✓ FIRLATMAYA UYGUN';vb.className='vbadge ok';}
+  else if(r.total>=45){vb.textContent='⚠ KOŞULLU UYGUN';  vb.className='vbadge warn';}
+  else                {vb.textContent='✕ UYGUN DEĞİL';    vb.className='vbadge bad';}
+
+  const mods=[
+    {n:'Meteoroloji',p:r.met,m:30,c:'b',lines:[
+      {k:'Rüzgar',v:d.wind+' km/s',ok:d.wind<=({small:18,medium:32,heavy:42}[d.rocket])},
+      {k:'Sıcaklık',v:d.temp+'°C',ok:d.temp>=-15&&d.temp<=45},
+      {k:'Bulut tavanı',v:d.cloud+'m',ok:d.cloud>=1500},
+      {k:'Görüş',v:d.vis+'km',ok:d.vis>=6},
+    ]},
+    {n:'Coğrafya & Arazi',p:r.geo,m:30,c:r.geo>=20?'g':r.geo>=12?'a':'r',lines:[
+      {k:'Arazi',v:d.terrain.icon+' '+d.terrain.name,ok:['desert','coast','land'].includes(d.terrain.type)},
+      {k:'Nüfus',v:d.pop.level,ok:d.pop.popPenalty===0},
+      {k:'Koruma',v:d.protected.protected?'⚠ '+d.protected.name:'Yok',ok:!d.protected.protected},
+      {k:'Hava sahası',v:d.airspace.risk+' risk',ok:d.airspace.penalty===0},
+    ]},
+    {n:'Lojistik',p:r.log,m:25,c:r.log>=17?'g':r.log>=10?'a':'r',lines:[
+      {k:'Karayolu',v:['Yok','Köy yolu','İl yolu','Otoyol'][d.road],ok:d.road>=2},
+      {k:'Enerji',v:['Zayıf','Orta','Güçlü'][d.energy-1],ok:d.energy>=2},
+      {k:'Deniz/liman',v:d.sea+'km / '+d.port+'km',ok:d.sea<200},
+      {k:'Kargo',v:d.cargo+'kg / '+r.maxC+'kg maks',ok:d.cargo<=r.maxC},
+    ]},
+    {n:'Çevresel Etki',p:r.env,m:15,c:r.env>=10?'g':'a',lines:[
+      {k:'CO₂',v:r.co2+' ton/fırlatma',ok:r.co2<60},
+      {k:'Gürültü',v:r.noise+'km yarıçap',ok:r.noise<15},
+      {k:'Arazi hassas.',v:d.terrain.type==='jungle'?'Yüksek':'Normal',ok:d.terrain.type!=='jungle'},
+      {k:'Nüfus etkisi',v:d.pop.level.slice(0,12),ok:d.pop.score>=20},
+    ]},
+  ];
+
+  document.getElementById('mgrid').innerHTML=mods.map(m=>`
+    <div class="mcard">
+      <div class="mtop"><span class="mname">${m.n}</span><span class="mpts ${m.c}">${m.p}/${m.m}</span></div>
+      <div class="btrack"><div class="bfill ${m.c}" style="width:${(m.p/m.m*100).toFixed(0)}%"></div></div>
+      <div class="mlines">${m.lines.map(l=>`<span style="color:${l.ok?'var(--success)':'var(--warn)'};">${l.ok?'✓':'⚠'}</span> ${l.k}: <b>${l.v}</b><br>`).join('')}</div>
+    </div>`).join('');
+
+  const pc=d.pop.popPenalty>=35?'#ff5252':d.pop.popPenalty>=8?'#ffb84d':'#00e8c6';
+  let zoneTxt='';
+  if(d.pop.dist<30)       zoneTxt='⛔ Yasak Zon (0-30km)';
+  else if(d.pop.dist<80)  zoneTxt='🔴 Kırmızı Zon (30-80km)';
+  else if(d.pop.dist<150) zoneTxt='🟠 Turuncu Zon (80-150km)';
+  else if(d.pop.dist<250) zoneTxt='🟡 Sarı Zon (150-250km)';
+  else                    zoneTxt='✅ Güvenli Mesafe';
+
+  document.getElementById('metrow').innerHTML=[
+    {l:'Yakıt Maliyeti',v:'$'+r.fuelCost+'M',s:'fırlatma başına'},
+    {l:'CO₂ Emisyonu',v:r.co2+' ton',s:'her fırlatmada'},
+    {l:'Gürültü Alanı',v:r.noise+' km yarıçap',s:'etki bölgesi'},
+    {l:'En Yakın Üs',v:r.nearSP.name,s:r.nearSP.dist+'km uzakta'},
+    {l:'Ekvator Katkısı',v:'+'+r.eqScore+' puan',s:'yakıt tasarrufu'},
+  ].map(m=>`<div class="metcard"><div class="mlabel">${m.l}</div><div class="mval">${m.v}</div><div class="msub">${m.s}</div></div>`).join('')
+  +`<div class="metcard" style="border-color:${pc}44;background:${pc}11;">
+      <div class="mlabel">Nüfus Yakınlık Cezası</div>
+      <div class="mval" style="color:${pc};">${d.pop.popPenalty>0?'−'+d.pop.popPenalty+' puan':'✓ Ceza yok'}</div>
+      <div class="msub">${zoneTxt}</div>
+      <div class="msub" style="margin-top:3px;">${d.pop.city?d.pop.dist+'km → '+d.pop.city:'Issız bölge'}</div>
+    </div>`;
+
+  document.getElementById('warnings').innerHTML=r.warnings.length
+    ?r.warnings.map(w=>`<div class="witem ${w.t}"><span>${w.t==='red'?'✕':w.t==='amber'?'⚠':'✓'}</span><span>${w.m}</span></div>`).join('')
+    :'<div class="witem green"><span>✓</span><span>Kritik uyarı yok — koşullar uygun görünüyor</span></div>';
+
+  if(noiseCircle) map.removeLayer(noiseCircle);
+  const c2=r.total>=70?'#00e8c6':r.total>=45?'#ffb84d':'#ff5252';
+  noiseCircle=L.circle([d.lat,d.lng],{radius:r.noise*1000,color:c2,fillColor:c2,fillOpacity:.06,weight:1,dashArray:'5,5'}).addTo(map);
+  setTimeout(()=>map.invalidateSize(),100);
+  showNotif('✅ Analiz tamamlandı — Skor: '+r.total+'/100');
+}
+
+// ═══════════════════════════════════════
+// MAIN
+// ═══════════════════════════════════════
+function runAnalysis() {
+  if(selLat===null){showNotif('⚠️ Önce haritadan konum seçin!');return;}
+  const btn=document.getElementById('abtn');
+  btn.classList.add('loading');
+  btn.innerHTML='<span class="ldots"><span>.</span><span>.</span><span>.</span></span> Analiz ediliyor';
+  setTimeout(()=>{
+    const alt=roughAltitude(selLat,selLng);
+    const d={
+      lat:selLat,lng:selLng,alt,
+      eqDist:Math.abs(selLat)*111.32,
+      terrain:detectTerrain(selLat,selLng),
+      pop:calcPopDensity(selLat,selLng),
+      protected:checkProtected(selLat,selLng),
+      airspace:calcAirspace(selLat,selLng),
+      wind:parseFloat(document.getElementById('wind-speed').value),
+      windDir:parseFloat(document.getElementById('wind-dir').value),
+      temp:parseFloat(document.getElementById('temp').value),
+      cloud:parseFloat(document.getElementById('cloud').value),
+      vis:parseFloat(document.getElementById('visibility').value),
+      cargo:parseFloat(document.getElementById('cargo').value),
+      sea:parseFloat(document.getElementById('sea').value),
+      port:parseFloat(document.getElementById('port').value),
+      road:parseInt(document.getElementById('road').value),
+      energy:parseInt(document.getElementById('energy').value),
+      rocket:currentRocket,
+    };
+    const r=score(d);
+    renderResults(r,d);
+    btn.classList.remove('loading');
+    btn.textContent='ANALİZİ YENİLE →';
+  },700);
+}
+
+function showNotif(msg) {
+  const n=document.getElementById('notif');
+  n.textContent=msg; n.classList.add('show');
+  setTimeout(()=>n.classList.remove('show'),3000);
+}
+
+document.getElementById('a-pres').textContent='1013.3 hPa';
+document.getElementById('a-hum').textContent='%62';
+</script>
+</body>
+</html>
